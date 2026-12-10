@@ -13,6 +13,7 @@ RUN npm ci || npm install
 COPY tsconfig.server.json tsconfig.web.json vite.config.ts ./
 COPY server ./server
 COPY web ./web
+COPY scripts ./scripts
 RUN npm run build
 
 # ---------- 运行阶段 ----------

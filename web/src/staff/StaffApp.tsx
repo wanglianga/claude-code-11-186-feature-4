@@ -5,6 +5,7 @@ import { ToastHost, toast } from '../components/kit';
 import {
   OverviewPanel, PendingPanel, VerifyPanel, SessionsRecordsPanel, DeviceRecordsPanel, ProfilePanel, SimulatorPanel,
 } from './Panels';
+import LongPanel from './LongPanel';
 
 const TOKEN_KEY = 'luggage-staff-token';
 const INFO_KEY = 'luggage-staff-info';
@@ -18,7 +19,7 @@ interface Overview {
   wsClients: number;
 }
 
-type Tab = 'overview' | 'pending' | 'verify' | 'sessions' | 'device' | 'profile' | 'sim';
+type Tab = 'overview' | 'pending' | 'verify' | 'sessions' | 'device' | 'long' | 'profile' | 'sim';
 
 const TABS: Array<{ key: Tab; label: string; testid: string }> = [
   { key: 'overview', label: '柜格总览', testid: 'tab-overview' },
@@ -26,6 +27,7 @@ const TABS: Array<{ key: Tab; label: string; testid: string }> = [
   { key: 'verify', label: '找回待核', testid: 'tab-verify' },
   { key: 'sessions', label: '办理记录', testid: 'tab-sessions' },
   { key: 'device', label: '设备与回执', testid: 'tab-device' },
+  { key: 'long', label: '长件办理', testid: 'tab-long' },
   { key: 'profile', label: '站员资料', testid: 'tab-profile' },
   { key: 'sim', label: '柜机模拟', testid: 'tab-sim' },
 ];
@@ -157,6 +159,7 @@ function StaffConsole({ token, staff, onLogout }: { token: string; staff: StaffI
           {tab === 'verify' && <VerifyPanel token={token} onChanged={reload} />}
           {tab === 'sessions' && <SessionsRecordsPanel token={token} />}
           {tab === 'device' && <DeviceRecordsPanel token={token} />}
+          {tab === 'long' && <LongPanel token={token} />}
           {tab === 'profile' && <ProfilePanel token={token} />}
           {tab === 'sim' && <SimulatorPanel token={token} />}
         </main>

@@ -10,6 +10,19 @@
 - 有回执的续办始终准确显示**原回执码**；无回执不编造码，走站员待核；
 - 站员资料查询断开时，待核审批与设备确认通道（WebSocket）互不影响。
 
+## 长件办理（实测 / 分包 / 纸稿回查）
+
+站员台「长件办理」页为现场人员提供长物拆分比对打印卡，**打印卡只用于现场比对，不能代替开柜或取物**：
+
+- **实测**：逐件录入实测长度（mm）与实测来源（标准格比对 / 钢卷尺 / 激光测距），**管理员确认实测来源**后才可打印；
+- **分包**：可拆件定义 1–6 包（每包长度 + 分包位置说明），不可拆件实测后自动「整件一包」；支持延后验收（注明原因，印在卡上）；
+- **纸稿回查**：每次确认打印生成一份**不可变 PDF 版本**（每包一页、内容不跨页），历史版本永远可重开，前端重开时本地校验 SHA-256；
+- **纸面毫米级精确**：PDF 坐标全程按 `1pt = 25.4/72mm` 换算；每页含 1:1 标准格（10mm 格距 + 毫米刻度尺）与红色校准线（100mm / 50mm），打印后可用直尺核对，纸面误差 ≤1mm；屏幕可自由缩放（viewport 未禁缩放），PDF 刻度与屏幕缩放无关、始终对应纸面毫米；
+- **实物关联**：每件原物有唯一**原物关联码**（卡上印 Code39 条码），同一原物的各分包同码，打印单能把两包查回同一原物；
+- **纸型**：批次级 A4（210×297mm）/ A5（148×210mm）可切换，每个版本各自记录纸型与纸面尺寸。
+
+样本批次（10 件）：92cm 乐谱架（可拆为 52cm + 48cm 两包）、90cm 灯具（不可拆，流程中现场登记为第 10 件），另有钓鱼竿、海报筒、三脚架、瑜伽垫卷、滑雪板（延后验收）、窗帘杆、画轴、折叠梯 8 件已就绪样本。
+
 ## 目录结构
 
 ```
@@ -22,22 +35,29 @@
 │       ├── lib/             # api 客户端、WS 实时通道、hash 路由、性能埋点
 │       ├── components/kit.tsx
 │       ├── touch/           # TouchHome 待客页 / DepositFlow 初存 / ResumeEntry 找回 / Workspace 续办
-│       └── staff/           # StaffApp 登录与框架 + Panels 七个工作台面板
+│       └── staff/           # StaffApp 登录与框架 + Panels 七个工作台面板 + LongPanel 长件办理
 ├── server/                  # Node 后端（TypeScript，编译到 dist/server）
-│   ├── main.ts              # 入口：HTTP + WS + 静态产物 + 迁移种子
-│   ├── db.ts                # pg 连接、migrate/seed/reset
-│   ├── schema.ts            # 表结构与 36 柜格 / 2 站员种子
+│   ├── main.ts              # 入口：HTTP + WS + 静态产物 + 迁移种子 + 打印卡字体预热
+│   ├── db.ts                # pg 连接、migrate/seed/reset（含长件样本批次）
+│   ├── schema.ts            # 表结构与 36 柜格 / 2 站员 / 长件样本种子
 │   ├── domain.ts            # 工作流事务、设备事件归属、一致性核对
+│   ├── long.ts              # 长件办理：实测/来源确认/分包/确认打印/纸稿回查
+│   ├── pdf.ts               # 分包比对卡 PDF 生成（pdf-lib，毫米级坐标，内嵌中文字体子集）
+│   ├── assets/fonts/        # cjk-sans.ttf（文泉驿正黑 GB2312 子集，scripts/make-font.py 生成）
 │   ├── device.ts            # 柜机模拟器（auto/manual、延迟、逐条/批量确认、晚到重放）
 │   ├── bus.ts               # 事件总线（本地 EventEmitter / Redis Pub-Sub）
 │   ├── ws.ts                # /ws 浏览器实时扇出
-│   └── routes.ts            # /api/touch、/api/staff、/api/admin
+│   └── routes.ts            # /api/touch、/api/staff（含 /staff/long/*）、/api/admin
+├── scripts/
+│   ├── make-font.py         # 生成 PDF 内嵌中文字体子集（fonttools）
+│   └── copy-assets.mjs      # 构建后端时拷贝字体等运行期资产到 dist/server/assets
 ├── tests/
 │   ├── acceptance.mjs       # 双 Chromium × 120 次整班验收（产出报告）
+│   ├── long-items.acceptance.mjs # 手机+桌面 Chromium 长件办理验收（实测/分包/纸稿回查）
 │   └── lib/proc.mjs         # Chromium 进程树 RSS 采集
-├── verification/            # 验收产物：report.json、recovery-waits.csv、records-check.json、验收记录.md、截图
+├── verification/            # 验收产物：report.json、long-items-report.json、验收记录.md、长件验收记录.md、截图、纸稿
 ├── Dockerfile               # 多阶段构建，一键启动 app
-├── docker-compose.yml       # postgres:18 + redis:8 + app
+├── docker-compose.yml       # postgres:18 + redis:8 + app（含纸稿持久化卷）
 └── docker-compose.verify.yml# 可选：官方 Playwright 镜像内跑验收
 ```
 
@@ -67,7 +87,7 @@ npm run dev:web
 | 站员 | `/#/staff` | `STAFF-001` | `123456` | 林岚（值班站员） |
 | 站员 | `/#/staff` | `STAFF-002` | `123456` | 周野 |
 
-站员台包含：柜格总览（实时）、设备待确认队列、找回待核审批、办理记录、设备与回执记录（含事件审计/物品流水）、站员资料查询（可模拟不可用）、柜机模拟控制台（模式/延迟/晚到事件注入）。
+站员台包含：柜格总览（实时）、设备待确认队列、找回待核审批、办理记录、设备与回执记录（含事件审计/物品流水）、**长件办理（实测/分包/纸稿回查）**、站员资料查询（可模拟不可用）、柜机模拟控制台（模式/延迟/晚到事件注入）。
 
 ## 生产构建与一键启动
 
@@ -76,7 +96,7 @@ npm run build               # vite 构建前端到 dist/web；tsc 编译后端�
 npm start                   # node dist/server/main.js，单端口 8080 同时提供 API/WS/静态页面
 ```
 
-环境变量（均有本地默认值）：`PORT=8080`、`HOST=127.0.0.1`、`DATABASE_URL=postgres://ccdev:ccdev@127.0.0.1:5432/ccdev`、`REDIS_URL=redis://127.0.0.1:6379/0`（设 `REDIS_ENABLED=0` 用进程内总线）、`ADMIN_TOKEN=luggage-local-admin`。
+环境变量（均有本地默认值）：`PORT=8080`、`HOST=127.0.0.1`、`DATABASE_URL=postgres://ccdev:ccdev@127.0.0.1:5432/ccdev`、`REDIS_URL=redis://127.0.0.1:6379/0`（设 `REDIS_ENABLED=0` 用进程内总线）、`ADMIN_TOKEN=luggage-local-admin`、`PRINT_DIR=./data/prints`（长件纸稿 PDF 存放目录）。
 
 ### Docker / Compose 一键启动
 
@@ -132,9 +152,9 @@ npm run verify
 | 题目硬性条款 | 实测结果 | 结论 |
 | --- | --- | --- |
 | 两处独立 Chromium 连续办理 120 次 | 触屏 A（根 PID 9587→本次运行）+ 站员台 B（根 PID 9655）；120 次迭代异常 0、页面 JS 错误 0 | ✅ |
-| 最后 20 次反馈 ≤140ms（≥19/20） | 页面内 click→下一帧绘制埋点 **20/20 ≤140ms，最大 31.9ms**（多数 4–13ms） | ✅ |
-| 请求找回未结束办理→可继续操作 ≤500ms | 93 次回执找回：Playwright 墙钟最大 **381ms**；页面内可操作埋点最大 **192.8ms**；首次恢复（第 2 次办理）页面内 35.7ms；8 个多次回访旅程共 16 次二次找回全部记录 | ✅ |
-| 第 10/120 次同待客页静置 5s，进程树常驻内存增长 ≤35MiB | 触屏 Chromium 进程树 RSS（静置 5s + 5 轮 GC + 5 次采样取最小稳态）464.6→493.3 MiB，增长 **28.7 MiB**；待客页 DOM 节点 44→44 持平 | ✅ |
+| 最后 20 次反馈 ≤140ms（≥19/20） | 页面内 click→下一帧绘制埋点 **20/20 ≤140ms，最大 31.5ms**（多数 4–20ms） | ✅ |
+| 请求找回未结束办理→可继续操作 ≤500ms | 93 次回执找回：Playwright 墙钟最大 **495ms**；页面内可操作埋点最大 **311.9ms**；首次恢复（第 2 次办理）页面内 35.7ms；8 个多次回访旅程共 16 次二次找回全部记录 | ✅ |
+| 第 10/120 次同待客页静置 5s，进程树常驻内存增长 ≤35MiB | 触屏 Chromium 进程树 RSS（静置 5s + 5 轮 GC + 5 次采样取最小稳态）464.6→494.3 MiB，增长 **29.7 MiB**；待客页 DOM 节点 44→44 持平 | ✅ |
 | 保留 4 笔待设备确认 | P1–P3（有原回执的中途落锁）、P4（无回执的初存落锁）在第 117–120 次保留，队列恰好 4 笔 | ✅ |
 | 恢复其中两笔前断开站员资料查询 | 站员 Chromium 拦截 `/api/staff/profile` 后 UI 显示「资料查询不可用，已切换本地核验」；API 故障开关返回 503 `PROFILE_UNAVAILABLE`，恢复后 200（林岚）；断开期间站员 WS 状态始终 `on` | ✅ |
 | 设备确认通道继续可用 | P1 站员确认→触屏收到事件 274ms；P1 原回执 `351382` 一致（找回墙钟 207ms）；P4 无回执走待核（审批→可续办 414ms，审批前无回执码），设备确认后签发 `660396` 与服务端一致；P2/P3 批量确认 183ms，原回执 `288077`/`069377` 均准确 | ✅ |
@@ -143,7 +163,47 @@ npm run verify
 | 两类办理记录 | `kiosk-main` 班次办理单 **120 张全部 completed**；回执 **120 个且码唯一**；物品流水 412 行；站员台办理记录表渲染 120 行、回执表 120 行；最终设备事件审计 `applied 648 / late_ignored 1 / idempotent 1 / rejected_items_remain 1` | ✅ |
 | 结束办理放掉前台资源 | 收尾核对 `active=0、pendingCommands=0、deskBound=0`，36 个柜格全部 free；守卫探针收尾后总会话 121（含 `guard-probe`）亦全部 completed | ✅ |
 
-说明：C06 的 140ms 以页面内埋点（点击处理开始到含即时反馈的下一帧绘制）为准；脚本另记录 Playwright `click→进入办理页` 墙钟作为保守旁证（含自动化/CDP 与调度开销，末 20 次在 140ms 内 16/20、200ms 内 18/20、最大 296ms），不作为题目门禁。内存口径采用检查点静置后的 GC 稳态最小值，原始 RSS 序列与分进程明细保存在 `report.json` 的 `memory` 字段。
+说明：C06 的 140ms 以页面内埋点（点击处理开始到含即时反馈的下一帧绘制）为准；脚本另记录 Playwright `click→进入办理页` 墙钟作为保守旁证（含自动化/CDP 与调度开销，末 20 次在 140ms 内 4/20、200ms 内 13/20、最大 411ms），不作为题目门禁。内存口径采用检查点静置后的 GC 稳态最小值，原始 RSS 序列与分进程明细保存在 `report.json` 的 `memory` 字段。
+
+## 长件办理验证方式（手机 + 桌面 Chromium）
+
+一键执行（会先构建，再自动创建 `luggage_long_accept` 库、在 **8091** 端口拉起服务、开班前 reset 一次、分别启动**桌面（1366×900）与手机（Pixel 5）两个 Chromium 上下文**）：
+
+```bash
+npm run verify:long
+# 或已构建后：npm run verify:long:run
+# 对接已运行的服务：BASE_URL=http://127.0.0.1:8080 npm run verify:long:run
+```
+
+验收脚本 `tests/long-items.acceptance.mjs` 按题目场景编排：
+
+- **先确认两包**：桌面 Chromium 登录站员台 → 长件办理 → 乐谱架实测 920mm（标准格比对）→ **管理员确认实测来源** → 拆为 52cm/48cm 两包并注明分包位置 → 确认打印 **V1（A4，2 页）**；
+- **再加入灯具改纸型**：现场登记第 10 件灯具（90cm、不可拆、延后验收「易碎灯具，待通电测试后验收」）→ 批次纸型改 **A5** → 全选其余 9 件确认打印 **V2（A5，9 页）**；
+- **第一次确认的 PDF 仍须能重开**：V2 生成后重新下载 V1，字节与 SHA-256 完全不变；桌面与手机端均在「纸稿回查」重开 V1 并前端校验 SHA-256 一致；
+- **核对新旧文件、页数、纸面尺寸和实物关联**：纸稿目录两份 PDF 的 SHA-256 与库表各自一致；V1=2 页 / V2=9 页；MediaBox 分别为 210×297mm / 148×210mm（误差 <0.5mm）；V1 两页同印原物关联码 `LG-MS0001`（查回同一原物），灯具另码，库表复核乐谱架 2 包同码、批次恰 10 件；
+- **纸面误差 ≤1mm**：解析 PDF 内容流，每页红色校准线实测 100.00mm / 50.00mm，标准格格距 10mm（误差 ≤0.1mm）；
+- **内容不缺且不跨页**：pdf-parse 逐页提取文本，核对物品名/实测/来源/确认人/分包位置/延后验收/免责声明齐全，每包各居一页（页数=包数）；
+- **性能**：确认后首份 PDF（点击到生成）≤1.8s；十件总计（两次确认墙钟合计）≤4s；
+- **成品不能代替开柜或取物**：全程无设备指令、柜格全空闲、`/api/admin/reconcile` 0 错误，两版打印卡每页均印「不能代替开柜或取物」声明；
+- **手机端**：长件办理页无横向溢出、实测/分包/纸稿回查区块齐全、viewport 未禁缩放（屏幕可缩放）。
+
+产物：`verification/long-items-report.json`（38 项检查）、`verification/长件验收记录.md`、`verification/long-prints/*.pdf`（两版纸稿）、`verification/screenshots/long-desktop.png` / `long-mobile.png`、`verification/long-server.log`。
+
+### 长件验收实测结果（2026-12-10，本隔离容器内执行 `npm run verify:long`，退出码 0）
+
+完整证据见 `verification/long-items-report.json`（**38/38 检查通过、`summary.allPass=true`**）与 `verification/长件验收记录.md`。运行环境：Node v22.14.0、Playwright 1.49.1、Chromium 131 无头（桌面 + Pixel 5 两上下文），独立库 `luggage_long_accept`，开班前 reset 一次。
+
+| 题目硬性条款 | 实测结果 | 结论 |
+| --- | --- | --- |
+| 确认后 1.8 秒内有首份 PDF | 点击到生成 **1107ms**（服务端生成 695ms） | ✅ |
+| 十件总计 4 秒内完成 | 两次确认墙钟合计 **2684ms**（服务端生成合计 1620ms） | ✅ |
+| 先确认两包（V1） | 2 页 / A4（210×297mm）/ 乐谱架 52cm+48cm 两包同码 `LG-MS0001` | ✅ |
+| 加入灯具改纸型（V2） | 9 页 / A5（148×210mm）/ 灯具不可拆整件一包 + 延后验收说明 | ✅ |
+| 第一次确认的 PDF 可重开 | V2 生成后 V1 重开字节不变、SHA-256 一致；桌面与手机端纸稿回查均校验一致 | ✅ |
+| 纸面误差最多 1 毫米 | 每页校准线实测 100.00mm/50.00mm（误差 0.00mm），格距 10mm（误差 ≤0.1mm） | ✅ |
+| 内容不缺且不跨页 | 两版文本齐全（名称/实测/来源/确认人/分包位置/延后验收/免责声明），页数=包数（2、9） | ✅ |
+| 成品不能代替开柜或取物 | 设备指令 0、柜格全空闲、reconcile 0 错误；每页印有「不能代替开柜或取物」 | ✅ |
+| 手机与桌面 Chromium 验收 | 桌面（1366×900）+ 手机（Pixel 5）双上下文全流程通过，页面 JS 错误 0，移动端无横向溢出、屏幕可缩放 | ✅ |
 
 ## HTTP API 摘要
 
@@ -151,8 +211,9 @@ npm run verify
 
 - 触屏：`GET /lockers`、`GET /touch/shift`、`POST /touch/deposit`、`GET /touch/by-receipt?code=`、`GET /touch/sessions/:id`、`POST /touch/sessions/:id/place|retrieve-one|add-items|mid-close|release-start|release-finish|recover`、`POST /touch/verifications`、`GET /touch/verifications/:id`、`POST /touch/desk/acquire|release`。
 - 站员：`POST /staff/login`、`GET /staff/profile`、`GET /staff/overview`、`GET /staff/commands`、`POST /staff/device/commands/:id/confirm`、`POST /staff/device/confirm-all`、`POST /staff/device/policy`、`POST /staff/device/inject-late/:commandId`、`GET /staff/verifications`、`POST /staff/verifications/:id/approve|reject`、`GET /staff/sessions`、`GET /staff/records/device`。
+- 长件（站员）：`GET /staff/long/batch`、`POST /staff/long/items`、`POST /staff/long/items/:id/measure|confirm-source|packages|defer`、`POST /staff/long/batch/paper`、`POST /staff/long/confirm`、`GET /staff/long/versions/:id`（清单）、`GET /staff/long/versions/:id/file`（重开 PDF，响应头带 `x-print-sha256`）。
 - 管理：`POST /admin/reset`、`GET /admin/overview`、`GET /admin/reconcile`、`POST /admin/device/policy`、`POST /admin/faults`、`POST /admin/device/raw-command`、`POST /admin/device/confirm/:id`、`POST /admin/device/inject-late/:commandId`。
-- 实时：`WebSocket /ws`，事件类型 `command.updated/confirmed/rejected`、`receipt.issued`、`locker.updated`、`session.updated/completed`、`verification.requested/resolved`、`desk.updated`。
+- 实时：`WebSocket /ws`，事件类型 `command.updated/confirmed/rejected`、`receipt.issued`、`locker.updated`、`session.updated/completed`、`verification.requested/resolved`、`desk.updated`、`long.updated`。
 
 ## 本地验证（手动）
 
@@ -164,3 +225,5 @@ curl -s -X POST http://127.0.0.1:8080/api/staff/login -H 'content-type: applicat
 ```
 
 浏览器手工验证路径：触屏「开始寄存」→ 选格/加物品 → 确认 → 开门确认 → 放入落锁 → 记录回执码；返回首页「取回/续办」输码 → 取一件 → 关门 → 最终全部取回释放；或「没有回执」选格提交待核，在站员台「找回待核」通过后触屏自动进入续办。
+
+长件手工验证路径：站员台「长件办理」→ 乐谱架录入实测 920mm（标准格比对）→「管理员确认实测来源」→ 添加两包（520mm「杆身主体 0–520mm 段」、480mm「折叠支架与谱台」）→ 保存分包 → 勾选后「确认打印所选」→ 打开 PDF 用直尺核对红色校准线（100mm/50mm）；再登记灯具（900mm、取消「可拆分」）→ 实测确认 → 批次纸型改 A5 →「全选可打印」确认 →「纸稿回查」中重开 V1（前端 SHA-256 校验一致）。

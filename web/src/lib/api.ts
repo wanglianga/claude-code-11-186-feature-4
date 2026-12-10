@@ -67,6 +67,42 @@ export interface SessionDetail {
   commands: Command[]; ledger: LedgerRow[]; pendingCommand: Command | null;
 }
 
+// ---- 长件办理 DTO ----
+export interface LongBatch {
+  id: string; title: string; paperType: 'A4' | 'A5'; status: 'open' | 'closed'; createdAt: string;
+}
+export interface LongPackage {
+  id: string; itemId: string; seq: number; lengthMm: number; splitNote: string; createdAt: string;
+}
+export interface LongItem {
+  id: string; batchId: string; seq: number; name: string;
+  declaredLengthMm: number; measuredLengthMm: number | null;
+  measureSource: 'standard_grid' | 'steel_tape' | 'laser' | null;
+  measureSourceLabel: string | null;
+  sourceConfirmedBy: string | null; sourceConfirmedAt: string | null;
+  splittable: boolean; deferAcceptance: boolean; deferNote: string;
+  linkCode: string; status: 'draft' | 'measured' | 'ready' | 'printed';
+  createdAt: string; updatedAt: string;
+  packages: LongPackage[];
+}
+export interface LongVersion {
+  id: string; batchId: string; versionNo: number; paperType: 'A4' | 'A5';
+  pageCount: number; pageWidthMm: number; pageHeightMm: number;
+  itemCount: number; packageCount: number; sha256: string; elapsedMs: number;
+  confirmedBy: string; createdAt: string;
+}
+export interface LongState {
+  batch: LongBatch; items: LongItem[]; versions: LongVersion[]; maxItems: number;
+}
+export const MEASURE_SOURCES: Array<{ key: string; label: string }> = [
+  { key: 'standard_grid', label: '标准格比对' },
+  { key: 'steel_tape', label: '钢卷尺' },
+  { key: 'laser', label: '激光测距' },
+];
+export const LONG_STATUS_LABEL: Record<string, string> = {
+  draft: '待实测', measured: '已实测', ready: '可打印', printed: '已打印',
+};
+
 export const STAGE_LABEL: Record<string, string> = {
   deposit_open: '初存开门',
   deposit_lock: '初存落锁',

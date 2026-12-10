@@ -7,12 +7,15 @@ import { createBroker } from './bus';
 import { WSHub } from './ws';
 import { CabinetSimulator } from './device';
 import { createApiRouter, type FaultState } from './routes';
+import { initLong } from './long';
+import { warmupPdfFont } from './pdf';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'luggage-local-admin';
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://127.0.0.1:6379/0';
 const REDIS_ENABLED = process.env.REDIS_ENABLED !== '0';
+const PRINT_DIR = process.env.PRINT_DIR || path.resolve(process.cwd(), 'data/prints');
 
 function resolveWebDir(): string | null {
   const candidates = [
@@ -31,6 +34,9 @@ async function main() {
   console.log(`[boot] DATABASE_URL=${DATABASE_URL.replace(/:[^:@/]+@/, ':***@')}`);
   await migrate();
   await seed();
+  initLong({ printDir: PRINT_DIR });
+  warmupPdfFont();
+  console.log(`[boot] 长件纸稿目录: ${PRINT_DIR}`);
 
   const broker = createBroker(REDIS_ENABLED ? REDIS_URL : undefined);
   console.log(`[boot] event broker: ${broker.kind}${broker.kind === 'redis' ? ` (${REDIS_URL})` : ' (in-process)'}`);

@@ -1,7 +1,9 @@
 node_modules
 dist
 dist-web
+data
 verification/screenshots
+verification/long-prints
 .git
 npm-debug.log
 Dockerfile

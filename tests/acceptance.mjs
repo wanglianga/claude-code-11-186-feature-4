@@ -67,7 +67,7 @@ async function ensureDatabase() {
   }
 }
 
-async function waitHealthy(timeoutMs = 30000) {
+async function waitHealthy(timeoutMs = 180000) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
     try {

@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
 import { pool } from './db';
 import { pinSha } from './schema';
 import type { Broker } from './bus';
@@ -11,6 +12,10 @@ import {
   markRecovered, createVerification, resolveVerification, acquireDesk, releaseDesk,
   currentItems, reconcile,
 } from './domain';
+import {
+  getLongState, addLongItem, measureLongItem, confirmLongSource, setLongPackages, setLongDefer,
+  setBatchPaperType, confirmLongPrint, getLongVersion, longVersionFileAbsPath,
+} from './long';
 
 export interface FaultState { profileQueryDown: boolean }
 
@@ -350,6 +355,93 @@ export function createApiRouter(deps: RouteDeps): Router {
     const eventLog = (await pool.query('SELECT * FROM device_event_log ORDER BY id DESC LIMIT 200')).rows;
     const ledger = (await pool.query('SELECT * FROM item_ledger ORDER BY id DESC LIMIT 500')).rows.map(ledgerDTO);
     res.json({ commands, receipts, eventLog, ledger });
+  }));
+
+  // ---------- 长件办理（实测 / 分包 / 纸稿回查；不触碰柜格与设备指令） ----------
+  router.get('/staff/long/batch', wrap(async (req, res) => {
+    await staffAuth(req);
+    res.json(await getLongState(pool));
+  }));
+
+  router.post('/staff/long/items', wrap(async (req, res) => {
+    await staffAuth(req);
+    const result = await addLongItem(pool, {
+      name: String(req.body?.name ?? ''),
+      declaredLengthMm: Number(req.body?.declaredLengthMm),
+      splittable: req.body?.splittable !== false,
+    });
+    broker.publish({ type: 'long.updated' });
+    res.status(201).json(result);
+  }));
+
+  router.post('/staff/long/items/:id/measure', wrap(async (req, res) => {
+    const staff = await staffAuth(req);
+    const result = await measureLongItem(pool, req.params.id, {
+      measuredLengthMm: Number(req.body?.measuredLengthMm),
+      source: String(req.body?.source ?? ''),
+      operator: staff.badge,
+    });
+    broker.publish({ type: 'long.updated' });
+    res.json(result);
+  }));
+
+  router.post('/staff/long/items/:id/confirm-source', wrap(async (req, res) => {
+    const staff = await staffAuth(req);
+    const result = await confirmLongSource(pool, req.params.id, { badge: staff.badge, name: staff.name });
+    broker.publish({ type: 'long.updated' });
+    res.json(result);
+  }));
+
+  router.post('/staff/long/items/:id/packages', wrap(async (req, res) => {
+    await staffAuth(req);
+    const result = await setLongPackages(pool, req.params.id, req.body?.packages);
+    broker.publish({ type: 'long.updated' });
+    res.json(result);
+  }));
+
+  router.post('/staff/long/items/:id/defer', wrap(async (req, res) => {
+    await staffAuth(req);
+    const result = await setLongDefer(pool, req.params.id, {
+      defer: !!req.body?.defer,
+      note: String(req.body?.note ?? ''),
+    });
+    broker.publish({ type: 'long.updated' });
+    res.json(result);
+  }));
+
+  router.post('/staff/long/batch/paper', wrap(async (req, res) => {
+    await staffAuth(req);
+    const result = await setBatchPaperType(pool, String(req.body?.paperType ?? ''));
+    broker.publish({ type: 'long.updated' });
+    res.json(result);
+  }));
+
+  router.post('/staff/long/confirm', wrap(async (req, res) => {
+    const staff = await staffAuth(req);
+    const itemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds.map(String) : [];
+    const result = await confirmLongPrint(pool, { itemIds, staff: { badge: staff.badge, name: staff.name } });
+    broker.publish({ type: 'long.updated' });
+    res.status(201).json(result);
+  }));
+
+  router.get('/staff/long/versions/:id', wrap(async (req, res) => {
+    await staffAuth(req);
+    const v = await getLongVersion(pool, req.params.id);
+    const { fileName, ...rest } = v;
+    res.json({ version: rest });
+  }));
+
+  // 纸稿回查：重开历史版本 PDF（字节与确认时完全一致）
+  router.get('/staff/long/versions/:id/file', wrap(async (req, res) => {
+    await staffAuth(req);
+    const v = await getLongVersion(pool, req.params.id);
+    const abs = longVersionFileAbsPath(v.fileName);
+    if (!fs.existsSync(abs)) throw httpError(410, 'PRINT_FILE_GONE', '纸稿文件已丢失');
+    res.setHeader('content-type', 'application/pdf');
+    res.setHeader('content-disposition', `inline; filename="${v.id}.pdf"`);
+    res.setHeader('x-print-sha256', v.sha256);
+    res.setHeader('cache-control', 'no-store');
+    fs.createReadStream(abs).pipe(res);
   }));
 
   // ---------- 验收/模拟控制（管理令牌） ----------

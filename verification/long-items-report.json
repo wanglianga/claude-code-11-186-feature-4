@@ -1,0 +1,261 @@
+{
+  "summary": {
+    "allPass": true,
+    "total": 38,
+    "passed": 38,
+    "startedAt": "2026-12-10T03:40:43.098Z",
+    "finishedAt": "2026-12-10T03:41:21.876Z",
+    "base": "http://127.0.0.1:8091",
+    "timings": {
+      "v1WallMs": 951,
+      "v2WallMs": 1020,
+      "v1ServerMs": 395,
+      "v2ServerMs": 561
+    },
+    "versions": {
+      "v1": {
+        "id": "PV_1f9d9ab3c77947e3",
+        "pages": 2,
+        "paper": "A4",
+        "sha256": "7b6a8972baf8140df2a9fe9b1f33c58075379494b3705e1b3646aa724f53766f"
+      },
+      "v2": {
+        "id": "PV_b3e967f25e8942ae",
+        "pages": 9,
+        "paper": "A5",
+        "sha256": "cc9a4f564cb222b25f32bc0ade9cfbf21325356751309f5460b8e189e97cd262"
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "S01",
+      "desc": "样本批次已种子：9 件、乐谱架待实测、批次纸型 A4",
+      "pass": true,
+      "detail": "items=9 paper=A4"
+    },
+    {
+      "id": "D01",
+      "desc": "桌面 Chromium 打开长件办理页",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D02",
+      "desc": "乐谱架实测 920mm（标准格比对）+ 管理员确认实测来源",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D03",
+      "desc": "乐谱架拆为 52cm 与 48cm 两包并注明分包位置",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D04",
+      "desc": "确认后首份 PDF 生成（点击到生成 951ms ≤ 1800ms）",
+      "pass": true,
+      "detail": "951ms"
+    },
+    {
+      "id": "V01",
+      "desc": "V1 版本落表：2 页 / A4 / 1 件 2 包",
+      "pass": true,
+      "detail": "pages=2 paper=A4 elapsed=395ms"
+    },
+    {
+      "id": "V02",
+      "desc": "V1 服务端生成耗时 ≤1.8s",
+      "pass": true,
+      "detail": "395ms"
+    },
+    {
+      "id": "V03",
+      "desc": "V1 文件 SHA-256 与响应头/库表一致",
+      "pass": true,
+      "detail": "7b6a8972baf8140d"
+    },
+    {
+      "id": "V04",
+      "desc": "V1 纸面尺寸 210×297mm（A4，误差 <0.5mm）",
+      "pass": true,
+      "detail": "210.00×297.00 210.00×297.00"
+    },
+    {
+      "id": "V05",
+      "desc": "V1 内容不缺（两页合核：名称/实测/来源/确认人/关联码/免责声明）",
+      "pass": true,
+      "detail": "齐全"
+    },
+    {
+      "id": "V06",
+      "desc": "V1 两包各居一页不跨页（第 1/2 包与第 2/2 包分页）",
+      "pass": true,
+      "detail": "pages=2"
+    },
+    {
+      "id": "V07",
+      "desc": "V1 两包凭同一原物关联码查回同一原物",
+      "pass": true,
+      "detail": "LG-MS0001"
+    },
+    {
+      "id": "V08",
+      "desc": "V1 每页红色校准线 100mm/50mm（纸面误差 ≤1mm）",
+      "pass": true,
+      "detail": "100.00/50.00 | 100.00/50.00"
+    },
+    {
+      "id": "V09",
+      "desc": "V1 标准格格距 10mm（误差 ≤0.1mm）",
+      "pass": true,
+      "detail": "16 档 | 16 档"
+    },
+    {
+      "id": "D05",
+      "desc": "第 10 件灯具登记：90cm 不可拆、实测确认、延后验收",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D06",
+      "desc": "批次纸型改为 A5",
+      "pass": true,
+      "detail": "A5"
+    },
+    {
+      "id": "V10",
+      "desc": "V2 版本落表：9 页 / A5 / 9 件 9 包",
+      "pass": true,
+      "detail": "pages=9 paper=A5 elapsed=561ms"
+    },
+    {
+      "id": "V11",
+      "desc": "十件总计 ≤4s（两次确认墙钟合计）",
+      "pass": true,
+      "detail": "951+1020=1971ms"
+    },
+    {
+      "id": "V12",
+      "desc": "十件总计 ≤4s（服务端生成合计）",
+      "pass": true,
+      "detail": "395+561=956ms"
+    },
+    {
+      "id": "V13",
+      "desc": "V2 纸面尺寸 148×210mm（A5，误差 <0.5mm）",
+      "pass": true,
+      "detail": "9 页均 148.00×210.00"
+    },
+    {
+      "id": "V14",
+      "desc": "V2 内容不缺（9 件物品名称齐全）",
+      "pass": true,
+      "detail": "齐全"
+    },
+    {
+      "id": "V15",
+      "desc": "V2 灯具页：不可拆整件一包 + 延后验收说明",
+      "pass": true,
+      "detail": "已含"
+    },
+    {
+      "id": "V16",
+      "desc": "V2 每页一件不跨页（页数=包数=9，各页含本件关联码）",
+      "pass": true,
+      "detail": "pages=9"
+    },
+    {
+      "id": "V17",
+      "desc": "V2 每页红色校准线 100mm/50mm（A5 纸面误差 ≤1mm）",
+      "pass": true,
+      "detail": "100.00/50.00 | 100.00/50.00 | 100.00/50.00"
+    },
+    {
+      "id": "V18",
+      "desc": "V2 标准格格距 10mm（误差 ≤0.1mm）",
+      "pass": true,
+      "detail": "10 档 | 10 档 | 10 档 | 10 档 | 10 档 | 10 档 | 10 档 | 10 档 | 10 档"
+    },
+    {
+      "id": "V19",
+      "desc": "第一次确认的 PDF 仍可重开且字节不变（SHA-256 一致）",
+      "pass": true,
+      "detail": "7b6a8972baf8140d"
+    },
+    {
+      "id": "V20",
+      "desc": "新旧文件核对：PRINT_DIR 两份 PDF，SHA-256 与库表各自一致",
+      "pass": true,
+      "detail": "PV_1f9d9ab3c77947e3.pdf,PV_b3e967f25e8942ae.pdf"
+    },
+    {
+      "id": "V21",
+      "desc": "实物关联：清单两包同码（乐谱架），灯具另码，且与库表关联码一致",
+      "pass": true,
+      "detail": "LG-MS0001 vs LG-98SZR3"
+    },
+    {
+      "id": "V22",
+      "desc": "库表实物关联：乐谱架 2 包同码、灯具 1 包、批次 10 件",
+      "pass": true,
+      "detail": "[\"三脚架:1\",\"乐谱架:2\",\"折叠梯:1\",\"海报筒:1\",\"滑雪板:1\",\"灯具:1\",\"瑜伽垫卷:1\",\"画轴:1\",\"窗帘杆:1\",\"钓鱼竿:1\"]"
+    },
+    {
+      "id": "V23",
+      "desc": "成品不代替开柜/取物：无设备指令、柜格全空闲、一致性核对 0 错误",
+      "pass": true,
+      "detail": "commands=0 errors=0"
+    },
+    {
+      "id": "V24",
+      "desc": "两版打印卡均含「不能代替开柜或取物」声明",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D07",
+      "desc": "桌面端纸稿回查：重开 V1 且 SHA-256 校验一致",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "D08",
+      "desc": "桌面端清单展开：V2 逐页物品/包序/关联码 9 行",
+      "pass": true,
+      "detail": "9 行"
+    },
+    {
+      "id": "M01",
+      "desc": "手机 Chromium 长件办理页可用（无横向溢出）",
+      "pass": true,
+      "detail": "overflow=0px"
+    },
+    {
+      "id": "M02",
+      "desc": "屏幕可缩放（viewport 未禁用缩放）",
+      "pass": true,
+      "detail": "width=device-width, initial-scale=1.0"
+    },
+    {
+      "id": "M03",
+      "desc": "手机端实测/分包/纸稿回查区块齐全",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "M04",
+      "desc": "手机端纸稿回查：重开 V1 且 SHA-256 校验一致",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "Z01",
+      "desc": "两类 Chromium 页面 JS 错误为 0",
+      "pass": true,
+      "detail": "无"
+    }
+  ],
+  "pageErrors": []
+}

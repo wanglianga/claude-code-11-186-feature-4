@@ -48,9 +48,14 @@ services:
       REDIS_URL: redis://redis:6379/0
       ADMIN_TOKEN: luggage-local-admin
       DEVICE_MODE: auto
+      PRINT_DIR: /app/data/prints
+    volumes:
+      # 长件纸稿（PDF 版本）持久化：容器重建后历史纸稿仍可重开
+      - luggage-prints:/app/data/prints
     ports:
       - "8080:8080"
     restart: unless-stopped
 
 volumes:
   luggage-pgdata:
+  luggage-prints:
